@@ -1,5 +1,6 @@
 {
   "name": "aquarela-em-3-dias",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./site" }
+  "keep_vars": true
 }

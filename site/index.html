@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aquarela em 3 dias</title>
 <meta name="description" content="Curso de aquarela em 3 dias, com 1 hora por dia.">
+<script>if(location.hostname.endsWith('.onrender.com'))location.replace('https://aquarela-em-3-dias.luanaflopo.workers.dev/'+location.hash)</script>
 <meta name="theme-color" content="#aebc9e">
 <meta name="apple-mobile-web-app-title" content="Aquarela">
 <link rel="manifest" href="manifest.webmanifest">
@@ -48,6 +49,13 @@ header p{margin:10px 0 18px}
 <symbol id="i-tintas" viewBox="0 0 120 130"><g stroke="#4b4636" stroke-width="1.8" stroke-linejoin="round"><g transform="rotate(-10 34 70)"><path d="M18 30H50L46 100H22Z" fill="#fffaf2"/><path d="M20 52H49L47 82H21Z" fill="#d99a92"/><path d="M27 100H41V114H27Z" fill="#46573a"/></g><g transform="rotate(8 82 70)"><path d="M66 30H98L94 100H70Z" fill="#fffaf2"/><path d="M68 52H97L95 82H69Z" fill="#7f9270"/><path d="M75 100H89V114H75Z" fill="#a5533a"/></g></g><use href="#es" x="58" y="18"/></symbol>
 <symbol id="i-ramo" viewBox="0 0 100 160"><use href="#ramo" width="100" height="160"/></symbol>
 </defs></svg>
+<style>
+#porta{position:fixed;inset:0;z-index:9;overflow:auto;display:grid;place-items:center;padding:24px 16px;background:var(--field)}
+#porta div{position:relative;width:100%;max-width:420px;text-align:center;background:#fffaf2;border:1px solid var(--gold);outline:1px solid var(--gold);outline-offset:-8px;border-radius:22px;padding:36px 28px}
+#porta img{width:112px;height:112px;border-radius:26px}#porta h1{font-size:34px;margin:16px 0 8px}#porta .go,#porta .alt{display:block;width:100%;margin-top:14px;text-decoration:none}#porta .go{padding:12px;margin-top:24px}
+#porta small{display:block;font-size:14px;margin-top:18px;color:var(--soft)}#porta .erro{color:var(--rose);font-weight:800;margin-top:12px}
+</style>
+<section id="porta" hidden aria-label="Entrada"><div><img src="icone-192.png" alt=""><h1>Aquarela em 3 dias</h1><p>Entre para guardar seu progresso no Drive e continuar do computador, do tablet ou do celular.</p><p class="erro" id="erro" role="alert"></p><a class="go" href="/api/entrar">Entrar com o Google</a><button class="alt" id="semlogin">Continuar sem entrar</button><small>O curso só enxerga o arquivo de progresso que ele mesmo cria no seu Drive.</small></div></section>
 <header><svg class="ramo r1" aria-hidden="true"><use href="#ramo"/></svg><svg class="ramo r2" aria-hidden="true"><use href="#ramo"/></svg><div class="in">
 <div><h1>Aquarela em 3 dias</h1>
 <p id="recado">Uma hora por dia para sair do básico. A tela ganha cor conforme você conclui cada etapa.</p>
@@ -124,7 +132,69 @@ const D=[1,2,3];
 const il=n=>`<svg class="il" viewBox="0 0 120 130" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const hm=m=>m<60?m+' min':Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
 
-function guardar(){S.em=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));$('salvo').textContent='Progresso salvo neste aparelho.'}catch(e){$('salvo').textContent='Este navegador não deixou salvar. Copie seu progresso na Visão geral.'}}
+const SYNC='aquarela3-sync',ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+let conta=null,temLogin=false,Y={base:null,sujo:false,email:null},relogio=0,indo=false;
+try{Y={...Y,...JSON.parse(ls(SYNC)||'{}')}}catch(e){}
+const diz=t=>{$('salvo').textContent=t;if($('estado'))$('estado').textContent=t};
+const gravaY=()=>ls(SYNC,JSON.stringify(Y));
+function guardar(){
+  S.em=Date.now();Y.sujo=true;gravaY();
+  try{localStorage.setItem(KEY,JSON.stringify(S));diz(conta?'Salvando no seu Drive…':'Progresso salvo neste aparelho.')}
+  catch(e){diz('Este navegador não deixou salvar. Copie seu progresso na Visão geral.')}
+  if(conta){clearTimeout(relogio);relogio=setTimeout(enviar,900)}
+}
+const vazio=x=>x.dia===1&&!Object.keys(x.ok).length&&!Object.keys(x.quiz).length;
+// Os dois aparelhos mudaram: fica o que foi feito em qualquer um deles.
+const juntar=(a,b)=>{const q={};for(const k of ['d1','d2','d3']){const x=a.quiz[k]||[],y=b.quiz[k]||[];if(x.length||y.length)q[k]=x.length>=y.length?x:y}return {dia:Math.max(a.dia,b.dia),ok:{...b.ok,...a.ok},quiz:q,em:Date.now()}};
+function receber(v){
+  const local=S;
+  if(Y.sujo&&!vazio(local)&&v.em!==Y.base)S=juntar(local,v);
+  else if(!Y.sujo||vazio(local)&&Y.base===null){S={...novo(),...v};Y.sujo=false}
+  Y.base=v.em;gravaY();ls(KEY,JSON.stringify(S));pos={};render();
+}
+async function api(m,b,vivo){const r=await fetch('/api/progresso',{method:m,cache:'no-store',keepalive:!!vivo,...(b?{headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{})});return {st:r.status,j:await r.json().catch(()=>({}))}}
+function caiu(st){if(st===401){conta=null;diz('Sua entrada venceu. Entre de novo com o Google.');render()}else diz('Salvo neste aparelho. O Drive será atualizado quando der.')}
+async function enviar(vivo){
+  if(!conta||indo||!Y.sujo)return;
+  indo=true;clearTimeout(relogio);
+  try{
+    for(let n=0;n<3;n++){
+      const em=S.em||Date.now(),x=await api('PUT',{base:Y.base,dados:{dia:S.dia,ok:S.ok,quiz:S.quiz,em}},vivo);
+      if(x.st===409){receber(x.j.dados);continue}
+      if(x.st!==200){caiu(x.st);break}
+      Y.base=em;if((S.em||em)===em)Y.sujo=false;gravaY();diz('Salvo no seu Drive.');break;
+    }
+  }catch(e){caiu(0)}
+  indo=false;if(Y.sujo&&conta){clearTimeout(relogio);relogio=setTimeout(enviar,15000)}
+}
+async function puxar(){
+  if(!conta||indo)return;
+  indo=true;
+  try{const x=await api('GET');
+    if(x.st!==200)caiu(x.st);
+    else if(x.j.dados){if(x.j.dados.em!==Y.base)receber(x.j.dados);diz('Salvo no seu Drive.')}
+    else{Y.base=null;Y.sujo=!vazio(S);gravaY();diz('Seu progresso será salvo no Drive.')}
+  }catch(e){caiu(0)}
+  indo=false;if(Y.sujo)enviar();
+}
+async function sair(){
+  if(Y.sujo)await enviar();
+  if(Y.sujo&&conta){diz('Ainda não consegui salvar no Drive. Tente sair de novo com internet.');return}
+  try{await fetch('/api/sair',{method:'POST'})}catch(e){diz('Sem conexão. Tente sair de novo.');return}
+  conta=null;S=novo();Y={base:null,sujo:false,email:null};pos={};gravaY();ls(KEY,JSON.stringify(S));ls('aquarela3-semlogin','0');render();diz('Você saiu. O progresso continua no seu Drive.');$('porta').hidden=false;
+}
+async function quem(){
+  try{const r=await fetch('/api/eu',{cache:'no-store'}),j=await r.json();temLogin=!!j.pronto;conta=j.email||null}
+  catch(e){if(Y.email)diz('Sem conexão. O Drive será atualizado depois.');return}
+  if(conta){
+    if(Y.email&&Y.email!==conta){S=novo();Y={base:null,sujo:false,email:conta};ls(KEY,JSON.stringify(S))}
+    Y.email=conta;gravaY();$('porta').hidden=true;render();await puxar();
+  }else if(temLogin){
+    const e={'#login-cancelado':'A entrada foi cancelada. Tente de novo.','#login-falhou':'O Google não concluiu a entrada. Tente de novo.','#login-sem-drive':'Falta permitir o Drive. Entre de novo e marque essa opção.'}[location.hash];
+    $('erro').textContent=e||'';if(e)history.replaceState(null,'','./');
+    $('porta').hidden=!e&&ls('aquarela3-semlogin')==='1';render();
+  }
+}
 const codigo=()=>btoa(JSON.stringify({dia:S.dia,ok:S.ok,quiz:S.quiz}));
 function lerCodigo(t){
   const v=JSON.parse(atob(t.replace(/\s/g,''))),n=novo();
@@ -143,7 +213,8 @@ function geral(){
   <section><h2>Plano dos 3 dias</h2><div class="plano">${D.map(d=>{const x=DIAS[d-1],p=Math.round(parte(d)*100);
     return `<article class="${d===S.dia?'agora':''}"><div class="top"><span>Dia ${d}</span><strong>${p===100?'Concluído':d>S.dia?'Aguardando você':d===S.dia?'Em curso':'Aberto'}</strong></div><div class="lado"><h3>${x.t}</h3>${il(d)}</div><p>${x.r}</p><p><strong>Exercício:</strong> ${x.e.t}</p><p>${resp(d).length?`<strong>Quiz:</strong> ${acertos(d)} de ${resp(d).length} certas`:'<strong>Quiz:</strong> ainda não feito'}</p><div class="bar" role="img" aria-label="${p}% do dia ${d}"><i style="width:${p}%"></i></div></article>`}).join('')}</div></section>
   <section class="caixa lado"><div><h2>Separe antes de começar</h2><p style="margin-top:10px">Papel de aquarela 300 g/m² (cinco folhas A5 bastam), pincel redondo nº 8 ou 10 e um fino, um amarelo, um rosa ou vermelho e um azul, terra de siena queimada se tiver, dois potes de água, fita crepe e papel-toalha. Um secador de cabelo acelera a espera entre camadas; em dias úmidos, ajuda bastante.</p></div>${il('tintas')}</section>
-  <section class="caixa"><h2>Levar para outro aparelho</h2><p style="margin:10px 0">Copie o código aqui e cole no outro aparelho. Serve também como cópia de segurança.</p><div class="row"><button class="alt" id="copiar">Copiar meu progresso</button></div><label for="cod" style="display:block;margin-top:18px">Código recebido</label><input id="cod" class="campo" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row"><button class="alt" id="colar">Usar este código</button></div><p id="aviso" role="status" style="margin-top:10px;overflow-wrap:anywhere"></p></section>
+  <section class="caixa" ${conta||temLogin?'':'hidden'}><h2>Sua conta</h2>${conta?'<p style="margin-top:10px;overflow-wrap:anywhere">Você entrou como <strong id="mail"></strong>. O backup fica no seu Drive, no arquivo “Aquarela em 3 dias - meu progresso.json”.</p><p id="estado" class="soft" style="margin-top:6px"></p><div class="row"><button class="go" id="agora">Atualizar agora</button><button class="alt" id="sair">Sair</button></div>':'<p style="margin-top:10px">Entre para guardar o progresso no seu Drive e usar em todos os aparelhos.</p><div class="row"><a class="go" href="/api/entrar" style="text-decoration:none">Entrar com o Google</a></div>'}</section>
+  <section class="caixa"><h2>Copiar sem conta</h2><p style="margin:10px 0">Se preferir não entrar, copie o código aqui e cole no outro aparelho.</p><div class="row"><button class="alt" id="copiar">Copiar meu progresso</button></div><label for="cod" style="display:block;margin-top:18px">Código recebido</label><input id="cod" class="campo" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row"><button class="alt" id="colar">Usar este código</button></div><p id="aviso" role="status" style="margin-top:10px;overflow-wrap:anywhere"></p></section>
   <section class="row"><button class="alt" id="zerar">${zerar?'Apagar todo o progresso':'Recomeçar o curso'}</button>${zerar?'<button class="alt" id="nao">Cancelar</button>':''}</section>`;
 }
 function quiz(d){
@@ -173,6 +244,7 @@ function render(){
   document.querySelectorAll('[data-dia]').forEach(g=>g.setAttribute('opacity',(.2+.8*parte(+g.dataset.dia)).toFixed(2)));
   const tot=D.every(d=>parte(d)===1);
   $('continuar').textContent=tot?'Rever o curso':(parte(S.dia)?'Continuar':'Começar')+' o dia '+S.dia;
+  if($('mail')){$('mail').textContent=conta;$('estado').textContent=$('salvo').textContent}
   if(foco&&$(foco))$(foco).focus({preventScroll:true});
 }
 const ir=h=>{if(aba()===h)render();else location.hash=h};
@@ -190,6 +262,8 @@ $('main').addEventListener('click',e=>{
   if(i==='ex'){if(S.ok['d'+d+'e'])delete S.ok['d'+d+'e'];else S.ok['d'+d+'e']=true;guardar()}
   if(i==='abrir'){S.dia=d;guardar();render();subir();return}
   if(i==='segue'){if(S.dia<=d){S.dia=d+1;guardar()}ir('dia-'+(d+1));subir();return}
+  if(i==='agora'){diz('Buscando no Drive…');puxar();return}
+  if(i==='sair'){sair();return}
   if(i==='copiar'){const c=codigo();(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>$('aviso').textContent='Código copiado.',()=>$('aviso').textContent='Selecione e copie: '+c);return}
   if(i==='colar'){try{S=lerCodigo($('cod').value);pos={};guardar();render();$('aviso').textContent='Progresso carregado.'}catch(e){$('aviso').textContent='Esse código não funcionou. Confira se copiou inteiro.'}return}
   if(i==='nao')zerar=false;
@@ -197,7 +271,11 @@ $('main').addEventListener('click',e=>{
   render();
 });
 render();
-$('salvo').textContent='Seu progresso fica salvo neste aparelho.';
+diz('Seu progresso fica salvo neste aparelho.');
+$('semlogin').onclick=()=>{ls('aquarela3-semlogin','1');$('porta').hidden=true};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)enviar(true);else puxar()});
+addEventListener('online',puxar);
+quem();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

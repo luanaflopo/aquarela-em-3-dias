@@ -1,6 +1,6 @@
 # Aquarela em 3 dias
 
-Curso de aquarela com 1 hora por dia. É um site estático: não usa IA, servidor nem banco de dados, e não gasta créditos.
+Curso de aquarela com 1 hora por dia. Não usa IA nem gasta créditos. A entrada com o Google guarda o progresso no Drive de cada pessoa.
 
 ## Mudar os textos
 
@@ -8,7 +8,7 @@ Curso de aquarela com 1 hora por dia. É um site estático: não usa IA, servido
 2. Toque no lápis (Edit this file) e altere o texto entre aspas.
 3. Toque em **Commit changes**.
 
-Com o Render e a Cloudflare ligados a este repositório, os sites se atualizam sozinhos após cada commit.
+O Render atualiza o site sozinho após cada commit, e o endereço da Cloudflare mostra a mesma versão.
 Se algo quebrar, abra **History** no arquivo e copie de volta a versão anterior.
 
 ## Arquivos
@@ -19,11 +19,14 @@ Se algo quebrar, abra **History** no arquivo e copie de volta a versão anterior
 | `site/index.html` | Visual e funcionamento. As cores ficam no começo, em `:root` |
 | `site/icone-*.png` | Ícone do app |
 | `site/sw.js` | Faz o app abrir sem internet |
+| `worker/index.js` | Entrada com o Google e backup no Drive. Não se atualiza pelo GitHub: use `npx wrangler deploy` |
 | `wrangler.jsonc` | Configuração da Cloudflare |
 
 ## Hospedagem
 
-- **Render:** Static Site, build `echo ok`, pasta `site`.
-- **Cloudflare:** Workers, comando de deploy `npx wrangler deploy`.
+- **Endereço do curso:** https://aquarela-em-3-dias.luanaflopo.workers.dev
+- **Render:** Static Site, build `echo ok`, pasta `site`. Quem abre o endereço do Render é levado ao da Cloudflare.
+- **Cloudflare:** Worker `aquarela-em-3-dias`. Variável `FRONT` = endereço do Render, sem barra no fim. Segredos: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
+- **Google Cloud:** cliente OAuth do tipo aplicativo da Web, com o URI de redirecionamento `https://aquarela-em-3-dias.luanaflopo.workers.dev/api/volta`.
 
-O progresso fica salvo em cada aparelho e em cada endereço. Para levar de um para outro, use **Levar para outro aparelho**, na Visão geral.
+Trocar o `GOOGLE_CLIENT_SECRET` desconecta todos os aparelhos; basta entrar de novo.
