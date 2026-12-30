@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aquarela em 3 dias</title>
 <meta name="description" content="Curso de aquarela em 3 dias, com 1 hora por dia.">
-<script>if(location.hostname.endsWith('.onrender.com'))location.replace('https://aquarela-em-3-dias.luanaflopo.workers.dev/'+location.hash)</script>
+<script>if(location.hostname.endsWith('.onrender.com'))location.replace('https://professor-particular.luanaflopo.workers.dev/'+location.hash)</script>
 <meta name="theme-color" content="#aebc9e">
 <meta name="apple-mobile-web-app-title" content="Aquarela">
 <link rel="manifest" href="manifest.webmanifest">
@@ -270,6 +270,11 @@ $('main').addEventListener('click',e=>{
   if(i==='zerar'){if(zerar){S=novo();pos={};zerar=false;guardar()}else zerar=true}
   render();
 });
+// Progresso trazido do endereço antigo.
+if(location.hash.startsWith('#importar-')){
+  try{const v=lerCodigo(location.hash.slice(10).replace(/-/g,'+').replace(/_/g,'/'));if(!vazio(v)){S=vazio(S)?v:juntar(S,v);guardar()}}catch(e){}
+  history.replaceState(null,'','./');
+}
 render();
 diz('Seu progresso fica salvo neste aparelho.');
 $('semlogin').onclick=()=>{ls('aquarela3-semlogin','1');$('porta').hidden=true};

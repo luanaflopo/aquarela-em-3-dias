@@ -24,9 +24,9 @@ Se algo quebrar, abra **History** no arquivo e copie de volta a versão anterior
 
 ## Hospedagem
 
-- **Endereço do curso:** https://aquarela-em-3-dias.luanaflopo.workers.dev
+- **Endereço do curso:** https://professor-particular.luanaflopo.workers.dev
 - **Render:** Static Site, build `echo ok`, pasta `site`. Quem abre o endereço do Render é levado ao da Cloudflare.
-- **Cloudflare:** Worker `aquarela-em-3-dias`. Variável `FRONT` = endereço do Render, sem barra no fim. Segredos: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
-- **Google Cloud:** cliente OAuth do tipo aplicativo da Web, com o URI de redirecionamento `https://aquarela-em-3-dias.luanaflopo.workers.dev/api/volta`.
+- **Cloudflare:** Worker `professor-particular`. Variável `FRONT` = endereço do Render, sem barra no fim. Segredos: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
+- **Google Cloud:** cliente OAuth do tipo aplicativo da Web, com o URI de redirecionamento `https://professor-particular.luanaflopo.workers.dev/api/volta`.
 
 Trocar o `GOOGLE_CLIENT_SECRET` desconecta todos os aparelhos; basta entrar de novo.
